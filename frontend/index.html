@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAHAY | Gujarat Multi-Source Disaster Intelligence & Emergency Command</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+    <!-- Chart.js for High Performance Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <!-- Top Command Navigation Bar -->
+    <header class="top-nav">
+        <div class="brand-container">
+            <div class="logo-badge">
+                <span class="radar-dot"></span>
+                <span class="logo-icon">🛡️</span>
+            </div>
+            <div>
+                <div class="brand-title">SAHAY <span class="badge-version">GUJARAT SEOC v2.6</span></div>
+                <div class="brand-sub">Autonomous Multi-Source Disaster Intelligence & Emergency Command System</div>
+            </div>
+        </div>
+
+        <!-- Navigation View Mode Switcher -->
+        <nav class="view-mode-nav">
+            <button class="view-btn active" data-view="gisView">🗺️ Tactical GIS Map</button>
+            <button class="view-btn" data-view="analyticsView">📊 Analytics & SitRep</button>
+            <button class="view-btn" data-view="fleetView">🚒 Fleet & Dispatch</button>
+            <button class="view-btn" data-view="triageView">📋 Triage Board</button>
+            <button class="view-btn" data-view="agencyNewsView">📡 Agency News & OSINT</button>
+            <button class="view-btn" data-view="nlpLabView">🧠 AI/NLP Lab</button>
+        </nav>
+
+        <!-- User Profile & Auth Trigger -->
+        <div class="user-auth-box">
+            <div class="user-chip" id="userProfileChip" title="Click to view profile or switch account">
+                <span class="user-role-icon" id="userRoleIcon">🛡️</span>
+                <div class="user-chip-text">
+                    <span class="user-chip-name" id="userNameLabel">Major R. K. Patel</span>
+                    <span class="user-chip-role" id="userRoleLabel">AUTHORITY (GSDMA)</span>
+                </div>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btnSignOut" title="Sign Out of Session">🚪 Sign Out</button>
+            <button class="btn btn-primary btn-sm" id="btnOpenAuthModal" style="display: none;">🔑 Sign In / Register</button>
+        </div>
+
+        <!-- Live KPI Stats Ticker -->
+        <div class="kpi-ticker">
+            <div class="kpi-item">
+                <span class="kpi-label">TOTAL INCIDENTS</span>
+                <span class="kpi-val" id="kpiTotalIncidents">--</span>
+            </div>
+            <div class="kpi-divider"></div>
+            <div class="kpi-item p1-highlight">
+                <span class="kpi-label">P1 CRITICAL SOS</span>
+                <span class="kpi-val text-red" id="kpiCriticalSos">--</span>
+            </div>
+            <div class="kpi-divider"></div>
+            <div class="kpi-item">
+                <span class="kpi-label">UNITS DEPLOYED</span>
+                <span class="kpi-val text-cyan" id="kpiDispatched">--</span>
+            </div>
+            <div class="kpi-divider"></div>
+            <div class="kpi-item">
+                <span class="kpi-label">RESOLVED</span>
+                <span class="kpi-val text-emerald" id="kpiResolved">--</span>
+            </div>
+        </div>
+
+        <!-- Global Action Controls -->
+        <div class="header-actions">
+            <button class="btn btn-audio" id="btnToggleAudio" title="Toggle Emergency Siren Audio">
+                <span id="audioIcon">🔊</span> Audio
+            </button>
+            <button class="btn btn-secondary" id="btnSyncUsgs" title="Sync Live USGS Global Seismic Feed">
+                🔄 USGS Sensor
+            </button>
+            <button class="btn btn-secondary" id="btnOpenBroadcastModal" title="Transmit Mass SMS & WhatsApp Alerts">
+                📢 Broadcast
+            </button>
+            <button class="btn btn-secondary" id="btnSitRepReport" title="View Executive Situation Report">
+                📄 SitRep
+            </button>
+            <button class="btn btn-primary" id="btnTriggerBurst" title="Inject a live synthetic disaster event">
+                ⚡ Inject Event
+            </button>
+            <button class="btn btn-danger btn-pulse" id="btnOpenSosModal">
+                🚨 CITIZEN SOS
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN VIEW CONTAINER -->
+    <div class="views-wrapper">
+
+        <!-- ===================================================================
+             VIEW 1: TACTICAL GIS MAP (DEFAULT COMMAND CENTER)
+             =================================================================== -->
+        <div class="view-pane active" id="gisView">
+            <main class="app-layout">
+                <!-- LEFT PANEL: Multi-Source Feed & Filters -->
+                <aside class="panel feed-panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span>📡 Gujarat Crisis Stream</span>
+                            <span class="pulse-indicator" id="streamStatusBadge">STREAMING</span>
+                        </div>
+                        <div class="feed-count-badge" id="feedCountBadge">0 alerts</div>
+                    </div>
+
+                    <!-- Feed Search & Filters -->
+                    <div class="feed-controls">
+                        <div class="search-box">
+                            <span class="search-icon">🔍</span>
+                            <input type="text" id="feedSearchInput" placeholder="Search cities, landmarks, victims (e.g. Karelibaug, Adajan)...">
+                        </div>
+                        
+                        <div class="filter-pills">
+                            <button class="pill active" data-filter="urgency" data-val="ALL">All Urgencies</button>
+                            <button class="pill pill-p1" data-filter="urgency" data-val="P1_CRITICAL">🚨 P1 Critical</button>
+                            <button class="pill pill-p2" data-filter="urgency" data-val="P2_HIGH">⚠️ P2 High</button>
+                            <button class="pill" data-filter="urgency" data-val="P3_MEDIUM">P3 Medium</button>
+                        </div>
+
+                        <div class="filter-row">
+                            <select id="disasterTypeSelect" class="styled-select">
+                                <option value="ALL">All Disasters</option>
+                                <option value="flood">🌊 Flood (Vishwamitri/Tapi)</option>
+                                <option value="cyclone">🌀 Cyclone (Biparjoy)</option>
+                                <option value="earthquake">🏚️ Earthquake (Kutch/Bhuj)</option>
+                                <option value="industrial_hazard">🏭 Chemical / GIDC Hazard</option>
+                                <option value="building_collapse">🏗️ Building Collapse</option>
+                                <option value="urban_fire">🔥 Urban Fire</option>
+                            </select>
+
+                            <select id="sourceFilterSelect" class="styled-select">
+                                <option value="ALL">All Sources</option>
+                                <option value="social_media_x">𝕏 Twitter/X</option>
+                                <option value="social_media_reddit">Reddit</option>
+                                <option value="citizen_sos">Citizen SOS</option>
+                                <option value="usgs_seismic">USGS Sensor</option>
+                                <option value="weather_radar">IMD Radar</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Scrollable Incident Card Stream -->
+                    <div class="incident-stream" id="incidentStream">
+                        <div class="empty-state">
+                            <div class="spinner"></div>
+                            <p>Connecting to Gujarat Crisis Feed...</p>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- CENTER PANEL: Interactive GIS Situation Map -->
+                <section class="panel map-panel">
+                    <div class="map-overlay-header">
+                        <div class="map-status-pill">
+                            <span class="status-dot"></span>
+                            <span id="activeScenarioTitle">Scenario: Vadodara Vishwamitri Floods</span>
+                        </div>
+                        <div class="map-tools">
+                            <button class="map-btn" id="btnToggleHeatmap" title="Toggle Density Heatmap">🔥 Heatmap</button>
+                            <button class="map-btn" id="btnToggleUnits" title="Toggle Responder Units">🚒 Responders</button>
+                            <button class="map-btn" id="btnComputeSafeRoute" title="Compute Hazard-Aware Safe Route">🛣️ Safe Evac Route</button>
+                            <button class="map-btn" id="btnResetView" title="Center on Active Zone">🎯 Recenter</button>
+                        </div>
+                    </div>
+
+                    <!-- Leaflet Container -->
+                    <div id="gisMap"></div>
+
+                    <!-- Map Legend -->
+                    <div class="map-legend">
+                        <div class="legend-item"><span class="legend-dot red-pulse"></span> P1 Critical SOS</div>
+                        <div class="legend-item"><span class="legend-dot amber-dot"></span> P2 High Urgency</div>
+                        <div class="legend-item"><span class="legend-dot blue-dot"></span> P3/P4 Incident</div>
+                        <div class="legend-item"><span class="legend-dot green-dot"></span> NDRF/SDRF Unit</div>
+                    </div>
+                </section>
+
+                <!-- RIGHT PANEL: Operations & Dispatch Hub / SitRep Insights -->
+                <aside class="panel ops-panel">
+                    <!-- Tabs Header -->
+                    <div class="tabs-header">
+                        <button class="tab-btn active" data-tab="dispatchTab">🚒 Fleet Summary</button>
+                        <button class="tab-btn" data-tab="analyticsTab">📊 SitRep Insights</button>
+                        <button class="tab-btn" data-tab="scenarioTab">⚙️ Simulation</button>
+                    </div>
+
+                    <!-- Tab 1: Dispatch & Fleet -->
+                    <div class="tab-content active" id="dispatchTab">
+                        <div class="ops-section-header">
+                            <h4>GUJARAT RESPONSE BATTALIONS</h4>
+                            <span class="unit-stat" id="unitAvailabilityStat">6 / 7 Available</span>
+                        </div>
+                        <div class="unit-list" id="unitListContainer">
+                            <!-- Dynamic Response Units Cards -->
+                        </div>
+                    </div>
+
+                    <!-- Tab 2: Analytics & Insights -->
+                    <div class="tab-content" id="analyticsTab">
+                        <div class="analytics-card">
+                            <h4>GUJARAT DISASTER DISTRIBUTION</h4>
+                            <div class="chart-bar-list" id="disasterTypeChart">
+                                <!-- Dynamic Distribution Bars -->
+                            </div>
+                        </div>
+
+                        <div class="analytics-card">
+                            <h4>TOP CRITICAL ZONES</h4>
+                            <div class="zone-list" id="topZonesContainer">
+                                <!-- Dynamic Zone List -->
+                            </div>
+                        </div>
+
+                        <div class="analytics-card exec-preview-card">
+                            <h4>EXECUTIVE SITREP BRIEFING</h4>
+                            <p id="sitrepSummaryText" class="exec-summary-snippet">Loading latest Gujarat crisis analysis...</p>
+                            <button class="btn btn-secondary btn-full" id="btnOpenFullSitrep">Open Full SitRep Briefing</button>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Simulation Control -->
+                    <div class="tab-content" id="scenarioTab">
+                        <div class="scenario-box">
+                            <h4>SELECT GUJARAT CRISIS SCENARIO</h4>
+                            <p class="sub-text">Switch real-world Gujarat disaster zones, river basins, and coastal grids.</p>
+                            
+                            <div class="scenario-selector">
+                                <label class="scenario-option">
+                                    <input type="radio" name="simScenario" value="vadodara_vishwamitri_flood" checked>
+                                    <div class="scenario-card">
+                                        <strong>🌊 Vadodara Vishwamitri River Floods</strong>
+                                        <span>Central Gujarat | Ajwa Dam discharge & Karelibaug / Sayajigunj</span>
+                                    </div>
+                                </label>
+
+                                <label class="scenario-option">
+                                    <input type="radio" name="simScenario" value="kutch_biparjoy_cyclone">
+                                    <div class="scenario-card">
+                                        <strong>🌀 Cyclone Biparjoy Coastal Surge</strong>
+                                        <span>Kutch & Saurashtra | Mandvi Port, Kandla & Gandhidham</span>
+                                    </div>
+                                </label>
+
+                                <label class="scenario-option">
+                                    <input type="radio" name="simScenario" value="surat_tapi_inundation">
+                                    <div class="scenario-card">
+                                        <strong>🌊 Surat Tapi River Flood & Inundation</strong>
+                                        <span>South Gujarat | Ukai Dam water release & Rander / Adajan</span>
+                                    </div>
+                                </label>
+
+                                <label class="scenario-option">
+                                    <input type="radio" name="simScenario" value="kutch_bhuj_earthquake">
+                                    <div class="scenario-card">
+                                        <strong>🏚️ Kutch Intraplate Seismic Event M6.3</strong>
+                                        <span>Bhuj / Anjar / Morbi | Structural Fractures & Search Ops</span>
+                                    </div>
+                                </label>
+                            </div>
+
+                            <div class="speed-control">
+                                <label>Feed Speed Interval:</label>
+                                <select id="feedSpeedSelect" class="styled-select">
+                                    <option value="2.0">⚡ Fast (Every 2s)</option>
+                                    <option value="4.0" selected>⏱️ Normal (Every 4s)</option>
+                                    <option value="8.0">🐢 Slow (Every 8s)</option>
+                                </select>
+                            </div>
+
+                            <button class="btn btn-primary btn-full" id="btnApplyScenario">Apply Gujarat Scenario Settings</button>
+                        </div>
+                    </div>
+                </aside>
+            </main>
+        </div>
+
+        <!-- ===================================================================
+             VIEW 2: ADVANCED ANALYTICS & SITREP DASHBOARD
+             =================================================================== -->
+        <div class="view-pane" id="analyticsView">
+            <div class="page-container">
+                <div class="page-header">
+                    <div>
+                        <h2>📊 Gujarat Disaster Analytics & Predictive Intelligence</h2>
+                        <p class="sub-text">Real-time situational awareness, casualty impact projections, and resource allocation telemetry.</p>
+                    </div>
+                    <button class="btn btn-secondary" onclick="window.refreshAnalytics()">🔄 Refresh Analytics</button>
+                </div>
+
+                <div class="stats-grid-4">
+                    <div class="stat-card">
+                        <span class="stat-title">CRITICAL CASUALTY RISK</span>
+                        <div class="stat-number text-red" id="analyticsP1Count">--</div>
+                        <span class="stat-note">Immediate priority extraction required</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-title">AFFECTED POPULATION</span>
+                        <div class="stat-number text-amber" id="analyticsAffectedCount">--</div>
+                        <span class="stat-note">Estimated stranded / impacted citizens</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-title">FLEET MOBILIZATION RATIO</span>
+                        <div class="stat-number text-cyan" id="analyticsMobilizationRate">--</div>
+                        <span class="stat-note">Active battalions vs total deployed</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-title">RESOLUTION RATE</span>
+                        <div class="stat-number text-emerald" id="analyticsResolutionRate">--</div>
+                        <span class="stat-note">Rescued & stabilized incidents</span>
+                    </div>
+                </div>
+
+                <div class="charts-grid-2">
+                    <div class="chart-card">
+                        <h3>Disaster Category Breakdown</h3>
+                        <div class="canvas-wrapper">
+                            <canvas id="disasterDoughnutChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Urgency Level Distribution (P1 - P4)</h3>
+                        <div class="canvas-wrapper">
+                            <canvas id="urgencyBarChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="executive-sitrep-box">
+                    <div class="sitrep-box-header">
+                        <h3>📄 Automated Executive Situation Report (SitRep)</h3>
+                        <button class="btn btn-primary btn-sm" id="btnOpenSitrepIframeFromAnalytics">View Formal Document</button>
+                    </div>
+                    <div class="sitrep-full-text" id="analyticsFullSitrepText">
+                        Generating comprehensive Gujarat multi-agency crisis assessment...
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================================================================
+             VIEW 3: FLEET & DISPATCH MANAGEMENT HUB
+             =================================================================== -->
+        <div class="view-pane" id="fleetView">
+            <div class="page-container">
+                <div class="page-header">
+                    <div>
+                        <h2>🚒 Gujarat Emergency Response Battalions & Marine Fleets</h2>
+                        <p class="sub-text">Live tracking of NDRF, SDRF, Coast Guard, and Trauma Medical Units across Gujarat districts.</p>
+                    </div>
+                    <div class="header-actions">
+                        <select id="fleetStatusFilter" class="styled-select" style="width: 160px;">
+                            <option value="ALL">All Unit Status</option>
+                            <option value="AVAILABLE">🟢 Available Only</option>
+                            <option value="DISPATCHED">🔵 Dispatched Only</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="fleet-grid" id="fullFleetGrid">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================================================================
+             VIEW 4: SEGREGATED INCIDENT TRIAGE BOARD (KANBAN)
+             =================================================================== -->
+        <div class="view-pane" id="triageView">
+            <div class="page-container">
+                <div class="page-header">
+                    <div>
+                        <h2>📋 Segregated Incident Triage & Verification Board</h2>
+                        <p class="sub-text">Prioritized multi-channel incident lifecycle management and dispatch escalation.</p>
+                    </div>
+                </div>
+
+                <div class="triage-board">
+                    <!-- Column 1: P1 Critical -->
+                    <div class="triage-col col-p1">
+                        <div class="col-header">
+                            <span class="col-title text-red">🚨 P1 CRITICAL LIFE-THREAT</span>
+                            <span class="col-count" id="countP1Col">0</span>
+                        </div>
+                        <div class="triage-items" id="triageP1Container"></div>
+                    </div>
+
+                    <!-- Column 2: P2 High -->
+                    <div class="triage-col col-p2">
+                        <div class="col-header">
+                            <span class="col-title text-amber">⚠️ P2 HIGH INUNDATION / TRAPPED</span>
+                            <span class="col-count" id="countP2Col">0</span>
+                        </div>
+                        <div class="triage-items" id="triageP2Container"></div>
+                    </div>
+
+                    <!-- Column 3: P3 Medium -->
+                    <div class="triage-col col-p3">
+                        <div class="col-header">
+                            <span class="col-title text-cyan">ℹ️ P3 MEDIUM / ROADBLOCKS</span>
+                            <span class="col-count" id="countP3Col">0</span>
+                        </div>
+                        <div class="triage-items" id="triageP3Container"></div>
+                    </div>
+
+                    <!-- Column 4: Resolved -->
+                    <div class="triage-col col-resolved">
+                        <div class="col-header">
+                            <span class="col-title text-emerald">✅ RESOLVED / SAFE</span>
+                            <span class="col-count" id="countResolvedCol">0</span>
+                        </div>
+                        <div class="triage-items" id="triageResolvedContainer"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================================================================
+             VIEW 5: GUJARATI & INDIC AI/NLP INTELLIGENCE LAB
+             =================================================================== -->
+        <div class="view-pane" id="nlpLabView">
+            <div class="page-container">
+                <div class="page-header">
+                    <div>
+                        <h2>🧠 Multi-Lingual & Gujarati NLP Intelligence Lab</h2>
+                        <p class="sub-text">Test the real-time vernacular disaster classifier, urgency scoring, entity extraction, and geocoding engine.</p>
+                    </div>
+                </div>
+
+                <div class="nlp-lab-layout">
+                    <div class="nlp-input-card">
+                        <h3>Input Raw Distress Text / Gujarati Vernacular</h3>
+                        <p class="sub-text">Type or select a sample Gujarat distress report to analyze with the NLP engine.</p>
+                        
+                        <div class="nlp-presets">
+                            <button class="btn-xs btn-preset" data-text="બચાવો! વિશ્વામિત્રી નદીનું પાણી ઘરમાં ભરાઈ ગયું છે. 6 લોકો Karelibaug Vadodara માં ફસાયા છીએ. બોટ મોકલો.">
+                                🌊 Gujarati Vadodara Flood Sample
+                            </button>
+                            <button class="btn-xs btn-preset" data-text="Cyclone Biparjoy gale winds ripping roofs in Mandvi Port Kutch. 2 fishermen missing near beach. Send Coast Guard!">
+                                🌀 Cyclone Biparjoy Kutch Sample
+                            </button>
+                            <button class="btn-xs btn-preset" data-text="Tapi river causeway submerged in Rander Surat. Water level 5 feet in residential society. Senior citizen needs insulin.">
+                                🌊 Surat Tapi River Inundation Sample
+                            </button>
+                            <button class="btn-xs btn-preset" data-text="Earthquake shock felt in Bhuj old city. Slab collapse near Darbargadh. 3 workers trapped in debris.">
+                                🏚️ Bhuj Seismic Event Sample
+                            </button>
+                        </div>
+
+                        <textarea id="nlpInputText" rows="4" class="styled-textarea" placeholder="Paste Gujarati, Hindi, or English distress message here...">બચાવો! વિશ્વામિત્રી નદીનું પાણી ઘરમાં ભરાઈ ગયું છે. 6 લોકો Karelibaug Vadodara માં ફસાયા છીએ. બોટ મોકલો.</textarea>
+                        
+                        <button class="btn btn-primary btn-full" id="btnRunNlpTest">⚡ Run AI/NLP Analysis</button>
+                    </div>
+
+                    <div class="nlp-output-card" id="nlpOutputCard">
+                        <h3>NLP Pipeline Intelligence Output</h3>
+                        <div class="nlp-results-placeholder">Click 'Run AI/NLP Analysis' to test entity extraction.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================================================================
+             VIEW 6: DISASTER DATA INGESTION FOR AGENCIES (NEWS & SOCIAL MEDIA)
+             =================================================================== -->
+        <div class="view-pane" id="agencyNewsView">
+            <div class="page-container">
+                <div class="page-header">
+                    <div>
+                        <h2>📡 Agency Disaster Data Ingestion & OSINT News Harvester</h2>
+                        <p class="sub-text">Automated continuous monitoring of news agency bulletins, crisis social media, and verified field intelligence.</p>
+                    </div>
+                    <div class="header-actions">
+                        <button class="btn btn-primary" id="btnHarvestNews">🔄 Crawl & Harvest Latest News</button>
+                    </div>
+                </div>
+
+                <!-- Agency Telemetry Stats -->
+                <div class="stats-grid-4">
+                    <div class="stat-card">
+                        <span class="stat-title">VERIFIED NEWS BULLETINS</span>
+                        <div class="stat-number text-cyan" id="statNewsCount">6 Agencies</div>
+                        <span class="stat-note">Gujarat Samachar, Sandesh, ANI, NDTV, IMD</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-title">SOCIAL OSINT SIGNALS</span>
+                        <div class="stat-number text-amber" id="statSocialCount">4 Platforms</div>
+                        <span class="stat-note">Twitter/X, Reddit, Telegram, Crowdsource</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-title">SOURCE CREDIBILITY INDEX</span>
+                        <div class="stat-number text-emerald" id="statCredibilityIndex">94.8%</div>
+                        <span class="stat-note">Multi-agency cross-verification</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-title">AI NLP ACCURACY</span>
+                        <div class="stat-number text-red" id="statNlpAccuracy">96.4%</div>
+                        <span class="stat-note">Gujarati & Indic NER precision</span>
+                    </div>
+                </div>
+
+                <!-- News & Social Split Layout -->
+                <div class="agency-ingestion-grid">
+                    <!-- Left: Verified News Agency Feed -->
+                    <div class="ingestion-section">
+                        <div class="section-title-bar">
+                            <h3>📰 Breaking Disaster News Bulletins (Gujarat & National)</h3>
+                            <span class="badge-status status-available">LIVE CRAWLER</span>
+                        </div>
+                        <div class="news-bulletins-list" id="newsBulletinsContainer">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Right: Live Social Media OSINT & Field Intel Input -->
+                    <div class="ingestion-section">
+                        <div class="section-title-bar">
+                            <h3>𝕏 Real-Time Social Media OSINT Stream</h3>
+                            <span class="badge-status status-dispatched">OSINT RADAR</span>
+                        </div>
+                        <div class="social-osint-list" id="socialOsintContainer">
+                            <!-- Populated dynamically -->
+                        </div>
+
+                        <!-- Manual Intelligence Submission Form -->
+                        <div class="manual-intel-card">
+                            <h4>📥 Ingest Field Agency Intelligence / Custom Link</h4>
+                            <p class="sub-text">Field officers can paste raw news links or citizen tweets to extract entities and inject into live response map.</p>
+                            <form id="manualIntelForm">
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>Source Type *</label>
+                                        <select id="intelSourceType" class="styled-select" required>
+                                            <option value="NEWS_ARTICLE">📰 News Agency Report</option>
+                                            <option value="SOCIAL_POST">𝕏 Citizen / Social Post</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Agency / Source Name *</label>
+                                        <input type="text" id="intelSourceName" required placeholder="e.g. Gujarat Samachar / @reporter_vadodara" value="District Magistrate Office">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Raw News Text / Social Content *</label>
+                                    <textarea id="intelContent" rows="3" required placeholder="Paste distress headline or field text...">Ajwa dam discharge crosses 50,000 cusecs. 120 residents in Sayajigunj and Fatehgunj relocated to municipal schools. Power cut in sector 3.</textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label>Location Landmark Hint (Optional)</label>
+                                    <input type="text" id="intelLocationHint" placeholder="e.g. Sayajigunj Vadodara" value="Sayajigunj, Vadodara">
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-full">⚡ Process & Ingest to Incident Map</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ===================================================================
+         ACTION MODALS
+         =================================================================== -->
+
+    <!-- MODAL 5: USER AUTHENTICATION (SIGN IN & REGISTER) -->
+    <div class="modal-overlay" id="authModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">🔐 SAHAY COMMAND ACCESS & AUTHENTICATION</div>
+                <button class="modal-close" id="btnCloseAuthModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- 1-Click Demo Quick Logins -->
+                <div class="demo-auth-box">
+                    <div style="font-size: 11px; font-weight: bold; color: var(--text-muted); margin-bottom: 6px;">⚡ INSTANT DEMO ONE-CLICK LOGIN:</div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn btn-primary btn-sm" style="flex: 1;" id="btnDemoLoginAuthority">
+                            🛡️ Authority (Major Patel - GSDMA)
+                        </button>
+                        <button class="btn btn-secondary btn-sm" style="flex: 1;" id="btnDemoLoginCitizen">
+                            👤 Citizen (Jignesh Shah - Vadodara)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabbed Auth Selector -->
+                <div class="auth-tabs">
+                    <button class="auth-tab-btn active" id="tabSignIn">Sign In</button>
+                    <button class="auth-tab-btn" id="tabRegisterCitizen">Register Citizen</button>
+                    <button class="auth-tab-btn" id="tabRegisterAuthority">Register Authority</button>
+                </div>
+
+                <!-- Form 1: Sign In -->
+                <form id="signInForm" class="auth-form active">
+                    <div class="form-group">
+                        <label>Registered Email Address *</label>
+                        <input type="email" id="loginEmail" required placeholder="e.g. commander@gsdma.gujarat.gov.in" value="commander@gsdma.gujarat.gov.in">
+                    </div>
+                    <div class="form-group">
+                        <label>Password *</label>
+                        <input type="password" id="loginPassword" required placeholder="••••••••" value="Password@123">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">🚀 Sign In to Command System</button>
+                </form>
+
+                <!-- Form 2: Register Citizen -->
+                <form id="regCitizenForm" class="auth-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Full Name *</label>
+                            <input type="text" id="regCitName" required placeholder="e.g. Amit Desai">
+                        </div>
+                        <div class="form-group">
+                            <label>City / District (Gujarat) *</label>
+                            <input type="text" id="regCitCity" required placeholder="e.g. Vadodara / Surat" value="Vadodara">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Email Address *</label>
+                            <input type="email" id="regCitEmail" required placeholder="e.g. amit@example.com">
+                        </div>
+                        <div class="form-group">
+                            <label>Contact Phone Number *</label>
+                            <input type="tel" id="regCitPhone" required placeholder="+91-9825000000">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Create Password *</label>
+                        <input type="password" id="regCitPassword" required placeholder="Minimum 6 characters">
+                    </div>
+                    <button type="submit" class="btn btn-danger btn-full">👤 Create Citizen Account</button>
+                </form>
+
+                <!-- Form 3: Register Authority -->
+                <form id="regAuthorityForm" class="auth-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Officer Full Name *</label>
+                            <input type="text" id="regAuthName" required placeholder="e.g. Capt. S. Mehta">
+                        </div>
+                        <div class="form-group">
+                            <label>Official Agency *</label>
+                            <select id="regAuthAgency" class="styled-select" required>
+                                <option value="GSDMA">GSDMA (State Disaster Authority)</option>
+                                <option value="NDRF_6BN">NDRF 6th Battalion (Jarod)</option>
+                                <option value="SDRF_GUJ">Gujarat SDRF (Gandhinagar/Surat)</option>
+                                <option value="COAST_GUARD">Indian Coast Guard (Okha/Kandla)</option>
+                                <option value="POLICE_FIRE">Gujarat Police & Fire Services</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Official Government Email *</label>
+                            <input type="email" id="regAuthEmail" required placeholder="officer@gujarat.gov.in">
+                        </div>
+                        <div class="form-group">
+                            <label>Badge / Service ID *</label>
+                            <input type="text" id="regAuthBadge" required placeholder="e.g. NDRF-6BN-9921">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Create Secure Password *</label>
+                        <input type="password" id="regAuthPassword" required placeholder="Minimum 6 characters">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">🛡️ Register Authority Profile</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 1: CITIZEN SOS REPORTING PORTAL -->
+    <div class="modal-overlay" id="sosModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title text-red">🚨 CITIZEN EMERGENCY SOS PORTAL (GUJARAT)</div>
+                <button class="modal-close" id="btnCloseSosModal">&times;</button>
+            </div>
+            <form id="sosForm" class="modal-body">
+                <p class="modal-desc">Your emergency report is directly dispatched with priority P1 to Gujarat NDRF, SDRF, and local emergency responders.</p>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Your Name / Reporter Name *</label>
+                        <input type="text" id="sosName" required placeholder="e.g. Jignesh Shah" value="Jignesh Shah">
+                    </div>
+                    <div class="form-group">
+                        <label>Contact Phone Number *</label>
+                        <input type="tel" id="sosPhone" required placeholder="+91 9825012345" value="+91-9825123456">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Disaster Category *</label>
+                        <select id="sosDisasterType" class="styled-select" required>
+                            <option value="flood" selected>Flood / Vishwamitri Inundation</option>
+                            <option value="cyclone">Cyclone / Coastal Surge (Biparjoy)</option>
+                            <option value="earthquake">Earthquake (Kutch/Bhuj)</option>
+                            <option value="building_collapse">Building / Slab Collapse</option>
+                            <option value="industrial_hazard">Chemical / Gas Hazard (GIDC)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Persons Trapped / Affected *</label>
+                        <input type="number" id="sosPeopleCount" min="1" max="100" value="5" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Landmark & Location Details (Gujarat) *</label>
+                    <input type="text" id="sosLocationName" required placeholder="e.g. Karelibaug / Fatehgunj / Adajan Surat" value="Karelibaug Near Vishwamitri Bridge, Vadodara">
+                </div>
+
+                <div class="form-group">
+                    <label>Emergency Situation Details *</label>
+                    <textarea id="sosDescription" rows="3" required placeholder="Describe trapped location, water height, injuries, urgent needs...">Water level has reached 6 feet on ground floor. 5 family members including senior citizen on terrace. Crocodile seen in flood water. Send NDRF boat urgently!</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Immediate Requirements Needed:</label>
+                    <div class="checkbox-grid">
+                        <label><input type="checkbox" name="sosNeeds" value="Inflatable Rescue Boat (IRB)" checked> 🚤 Rescue Boat (IRB)</label>
+                        <label><input type="checkbox" name="sosNeeds" value="Medical Trauma Support" checked> 🏥 Medical / Oxygen</label>
+                        <label><input type="checkbox" name="sosNeeds" value="Food & Drinking Water"> 🍞 Food & Clean Water</label>
+                        <label><input type="checkbox" name="sosNeeds" value="Infant Care & Milk"> 🍼 Infant Care & Milk</label>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="btnCancelSos">Cancel</button>
+                    <button type="submit" class="btn btn-danger btn-pulse" id="btnSubmitSos">🚀 TRANSMIT SOS BROADCAST</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: QUICK DISPATCH MODAL -->
+    <div class="modal-overlay" id="dispatchModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title text-cyan">🚒 DISPATCH GUJARAT RESPONDER FLEET</div>
+                <button class="modal-close" id="btnCloseDispatchModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="incident-dispatch-summary" id="dispatchIncidentSummary">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <h4 style="margin: 15px 0 10px 0; color: #38bdf8;">RANKED NEAREST RESPONSE UNITS</h4>
+                <div class="nearest-units-list" id="nearestUnitsContainer">
+                    <div class="spinner"></div>
+                </div>
+
+                <div class="form-group" style="margin-top: 15px;">
+                    <label>Special Instructions / Route Notes:</label>
+                    <input type="text" id="dispatchCustomNotes" placeholder="e.g. Approach via Vadodara bypass road, carry 2 extra life jackets.">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="btnCancelDispatch">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: SITREP PREVIEW MODAL -->
+    <div class="modal-overlay" id="sitrepModal">
+        <div class="modal-card modal-large">
+            <div class="modal-header">
+                <div class="modal-title">📄 GUJARAT DISASTER SITUATION REPORT (SITREP)</div>
+                <button class="modal-close" id="btnCloseSitrepModal">&times;</button>
+            </div>
+            <div class="modal-body" style="padding: 0;">
+                <iframe id="sitrepIframe" src="/api/sitrep/report" style="width: 100%; height: 600px; border: none;"></iframe>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btnPrintSitrep" onclick="document.getElementById('sitrepIframe').contentWindow.print()">🖨️ Print / Save PDF</button>
+                <button class="btn btn-primary" id="btnCloseSitrepBtn">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: EMERGENCY ALERT BROADCAST MODAL -->
+    <div class="modal-overlay" id="broadcastModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title text-amber">📢 MULTI-CHANNEL EMERGENCY BROADCAST (SMS & WHATSAPP)</div>
+                <button class="modal-close" id="btnCloseBroadcastModal">&times;</button>
+            </div>
+            <form id="broadcastForm" class="modal-body">
+                <p class="modal-desc">Transmit instant mass public warning messages and evacuation orders directly to mobile phones within the Gujarat disaster radius.</p>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Delivery Channel *</label>
+                        <select id="broadcastChannel" class="styled-select" required>
+                            <option value="SMS_AND_WHATSAPP" selected>📱 SMS & WhatsApp (High Priority)</option>
+                            <option value="CAP_EMERGENCY">📡 CAP Broadcast & Siren Gateways</option>
+                            <option value="RESPONDER_RADIO">📻 Ground Responder Radio Net</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Severity Level *</label>
+                        <select id="broadcastSeverity" class="styled-select" required>
+                            <option value="CRITICAL_EVACUATION" selected>🚨 Critical Evacuation Order</option>
+                            <option value="HIGH_EMERGENCY">⚠️ High Disaster Warning</option>
+                            <option value="ADVISORY">ℹ️ Public Safety Advisory</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Target Locality / Zone (Gujarat) *</label>
+                    <input type="text" id="broadcastZone" required value="Vadodara / Vishwamitri Flood Basin (Wards 1-7)">
+                </div>
+
+                <div class="form-group">
+                    <label>Alert Broadcast Message *</label>
+                    <textarea id="broadcastMessage" rows="3" required>[GUJARAT DISASTER CELL] Vishwamitri river alert: Ajwa dam discharge exceeds 45,000 cusecs. Immediate evacuation ordered for Karelibaug, Sayajigunj & Fatehgunj. Relocate to VMC Relief Centers. Crocodile warning issued. Helpline: 1077 / 0265-2423101.</textarea>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="btnCancelBroadcast">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btnTransmitBroadcast">📡 TRANSMIT BROADCAST TO 4,500+ CITIZENS</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Client Logic -->
+    <script src="/app.js"></script>
+</body>
+</html>
+
